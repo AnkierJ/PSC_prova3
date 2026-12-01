@@ -273,6 +273,9 @@ def export_html(sheets, subtitle):
 
     font_name = font_family.split(",")[0].strip().strip('"\'')
     font_name_js = json.dumps(font_name)
+    section_count = len(sheets)
+    section_label = "bloco de cálculo" if section_count == 1 else "blocos de cálculo"
+    section_summary = f"{section_count} {section_label}"
 
     for i, q in enumerate(sheets, 1):
         body = ''.join(
@@ -283,10 +286,13 @@ def export_html(sheets, subtitle):
         )
 
         parts.append(
-            '<section><h2>' +
-            str(i).zfill(2) +
-            ' · ' + escape(q.title) +
-            '</h2>' + body + '</section>'
+            '<section class="sheet">'
+            '<header class="sheet-heading">'
+            '<span class="sheet-index">' + str(i).zfill(2) + '</span>'
+            '<h2>' + escape(q.title) + '</h2>'
+            '</header>'
+            '<div class="sheet-content">' + body + '</div>'
+            '</section>'
         )
 
     return '''<!doctype html>
@@ -294,7 +300,7 @@ def export_html(sheets, subtitle):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Resolução — Espaço de estados</title>
+<title>Laboratório de Controle | Relatório</title>
 
 <link rel="stylesheet"
 href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -309,6 +315,11 @@ src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"
 
 :root {
     --app-font: '''+font_family+''';
+    --ink: #18312e;
+    --muted: #58716b;
+    --accent: #0b756c;
+    --accent-soft: #e6f1ed;
+    --line: #d7e3dd;
 }
 
 html, body, main, section, h1, h2, p,
@@ -316,50 +327,182 @@ button, input, select, textarea {
     font-family: var(--app-font);
 }
 
+* {
+    box-sizing: border-box;
+}
+
 body {
     font-size: 16px;
     font-weight: 400;
-    color: #172033;
-    background: #eef2f7;
+    color: var(--ink);
+    background: #f2f5f1;
     margin: 0;
 }
 
 main {
-    max-width: 1050px;
-    margin: 35px auto;
+    max-width: 980px;
+    margin: 44px auto;
+    padding: 0 24px;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+}
+
+.report-header {
+    position: relative;
+    overflow: hidden;
+    padding: 38px 42px;
+    color: #f5fbf7;
+    background: linear-gradient(118deg, #163d39, #0b756c);
+    border-radius: 20px 20px 4px 20px;
+}
+
+.report-header:after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -52px;
+    bottom: -96px;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 50%;
+    box-shadow: 0 0 0 24px rgba(255,255,255,.04), 0 0 0 50px rgba(255,255,255,.035);
+}
+
+.eyebrow, .context-label {
+    margin: 0;
+    color: #a9d8c8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
 }
 
 h1 {
-    font-size: 30px;
+    margin: 15px 0 8px;
+    font-size: clamp(30px, 5vw, 42px);
+    line-height: 1.1;
+    font-weight: 750;
+    letter-spacing: -.04em;
+}
+
+.report-subtitle {
+    margin: 0;
+    color: #d4e8df;
+    font-size: 15px;
+}
+
+.report-context {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 0 0 20px;
+    padding: 18px 22px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 14px 14px;
+}
+
+.context-label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--accent);
+    font-size: 10px;
+}
+
+.context-value {
+    margin: 0;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.context-count {
+    flex: none;
+    padding: 7px 11px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 99px;
+    font-size: 12px;
     font-weight: 700;
 }
 
-section {
-    background: white;
-    border: 1px solid #dce2ed;
-    border-radius: 12px;
-    padding: 24px 32px;
-    margin: 20px 0;
+.report-note {
+    margin: 20px 0 28px;
+    padding: 13px 17px;
+    color: var(--muted);
+    background: #edf3ee;
+    border-left: 3px solid #d89558;
+    border-radius: 0 9px 9px 0;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.sheet {
+    margin: 18px 0;
+    padding: 26px 30px 28px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
     break-inside: auto;
 }
 
-h2 {
-    font-size: 21px;
-    font-weight: 600;
-    border-bottom: 2px solid #2563eb;
+.sheet-heading {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 16px;
     padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
     break-after: avoid;
+}
+
+.sheet-index {
+    display: grid;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #fff;
+    background: var(--accent);
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 19px;
+    line-height: 1.35;
+    font-weight: 650;
+}
+
+.sheet-content p {
+    margin: 12px 0;
+    padding-left: 13px;
+    color: #405b54;
+    border-left: 2px solid #dce9e2;
+    line-height: 1.6;
 }
 
 .math {
     overflow: auto;
-    margin: 20px 0;
+    margin: 18px 0;
     break-inside: avoid;
 }
 
-p {
-    line-height: 1.6;
-    font-weight: 400;
+.report-footer {
+    padding: 12px 0;
+    color: #748780;
+    font-size: 11px;
+    letter-spacing: .04em;
+    text-align: center;
 }
 
 button {
@@ -367,44 +510,72 @@ button {
     font-weight: 600;
     padding: 12px 20px;
     border: 0;
-    border-radius: 8px;
-    background: #2563eb;
+    border-radius: 10px;
+    background: var(--accent);
     color: white;
     cursor: pointer;
+    box-shadow: 0 5px 14px rgba(11,117,108,.18);
+}
+
+button:hover {
+    background: #095e57;
 }
 
 @media print {
     body {
         background: white;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
     }
 
     main {
         margin: 0;
         max-width: none;
+        padding: 0;
     }
 
-    button {
+    .toolbar, .report-footer {
         display: none;
     }
 
-    section {
+    .report-header {
+        padding: 24px 28px;
         border-radius: 0;
-        padding: 14px;
-        border: 1px solid #ccc;
-    }
-
-    .math {
-        font-size: 85%;
-        overflow: visible;
     }
 
     h1 {
-        font-size: 23px;
+        font-size: 26px;
+    }
+
+    .report-context {
+        margin-bottom: 15px;
+        padding: 12px 16px;
+    }
+
+    .report-note {
+        margin: 14px 0 18px;
+        padding: 9px 12px;
+        font-size: 11px;
+    }
+
+    .sheet {
+        margin: 12px 0;
+        padding: 17px 20px;
+        border-radius: 8px;
+    }
+
+    .math {
+        font-size: 88%;
+        overflow: visible;
+    }
+
+    h2 {
+        font-size: 16px;
     }
 
     @page {
         size: A4;
-        margin: 12mm;
+        margin: 14mm 13mm 15mm;
     }
 }
 
@@ -414,21 +585,32 @@ button {
 <body>
 <main>
 
-<button id="printButton" onclick="printPDF()">
-Imprimir / salvar em PDF
-</button>
+<div class="toolbar">
+    <button id="printButton" onclick="printPDF()">Imprimir ou salvar como PDF</button>
+</div>
 
-<h1>Espaço de estados · Resolução</h1>
+<header class="report-header">
+    <p class="eyebrow">DCA 3701 &nbsp;·&nbsp; LABORATÓRIO DE CONTROLE</p>
+    <h1>Relatório de análise</h1>
+    <p class="report-subtitle">Sistemas dinâmicos representados por espaço de estados</p>
+</header>
 
-<p>'''+escape(subtitle)+'''</p>
+<div class="report-context">
+    <div>
+        <span class="context-label">IDENTIFICAÇÃO DO CÁLCULO</span>
+        <p class="context-value">'''+escape(subtitle)+'''</p>
+    </div>
+    <span class="context-count">'''+section_summary+'''</span>
+</div>
 
-<p>
-Valores decimais são aproximações de apresentação;
-os cálculos mantêm a precisão das entradas.
-Conecte à internet ao abrir para carregar as equações.
-</p>
+<aside class="report-note">
+    Os valores decimais são aproximações para apresentação; os cálculos preservam a precisão das entradas.
+    Para renderizar as equações, abra este relatório com conexão à internet.
+</aside>
 
 '''+''.join(parts)+'''
+
+<footer class="report-footer">Material de apoio &nbsp;·&nbsp; DCA 3701</footer>
 
 </main>
 
@@ -465,8 +647,8 @@ async function printPDF() {
     } catch (error) {
 
         alert(
-            "Não foi possível carregar a fonte original. " +
-            "Verifique sua conexão e tente novamente."
+            "Não foi possível preparar a impressão. " +
+            "Confira a conexão e tente novamente."
         );
 
     }

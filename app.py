@@ -10,8 +10,22 @@ from statespace.examples import EXEMPLOS, tasks_for_module
 import inputs as inp
 import report as rp
 
-st.set_page_config(page_title='Espaço de Estados | Daniel Medeiros',page_icon='🧮',layout='wide')
+st.set_page_config(page_title='Laboratório de Controle',page_icon='🧭',layout='wide')
 TASKS=['Estabilidade e polos','Controlabilidade','Observabilidade','Realimentação K','Observador L','Estados estimados','Seguidor de degrau']
+EXAMPLE_LABELS={
+    'A1 · Q1 e Q2 — Sistema 1 (3ª ordem)':'Lista 1 · Sistema 1 — análise e realimentação',
+    'A1 · Q1 e Q3 — Sistema 2 (3ª ordem)':'Lista 1 · Sistema 2 — estabilidade e projeto',
+    'A1 · Q4 — G(s)=(3s²+4s−2)/(s³+3s²+7s+5), canônica controlável':'Lista 1 · Função de transferência — forma controlável',
+    'A2 · Q1 — seguidor para G(s) (polos −1±0,1j, −5, −12)':'Lista 2 · Função de transferência — seguidor',
+    'A2 · Q2 — 3ª ordem em matrizes (seguidor)':'Lista 2 · Sistema matricial — seguidor',
+    'A2 · Q3 — G(s)=(2s+1)/(s(s+3)), seguidor com polos em −1':'Lista 2 · Modelo de 2ª ordem — seguidor',
+    'A2 · Q4 — G(s)=3/(s²+2s−4), canônica observável, seguidor −2,−2,−3':'Lista 2 · Forma observável — seguidor',
+    'A3 · Q1 — discreto de 2ª ordem':'Lista 3 · Sistema discreto — 2 estados',
+    'A3 · Q2 — discreto de 3ª ordem':'Lista 3 · Sistema discreto — 3 estados',
+    'A3 · Q3 — discretização (T = 1 s) e projeto discreto':'Lista 3 · Discretização e projeto',
+    'A4 · Q1 — (3s−2)/(s²+s), canônica controlável, discretização e seguidor':'Exercício 4 · Discretização e seguidor',
+    'A4 · Q2 — sistema discreto de 3ª ordem, seguidor com polos ±0,5±0,5i':'Exercício 4 · Sistema discreto e seguidor',
+}
 DEFAULT=dict(A='-4 3 0; -1 -4 -1; 0 0 -2',B='0; 0; 3',C='1 0 0',D='0',num='3 4 -2',den='1 3 7 5',pk='-2±1j; -10',pl='-1±1j; -10',pf='-1±0,1j; -5; -12',T='1',tipo='Contínuo',entrada='Matrizes',canon='controlável',discretizar=False,task=TASKS[:5])
 for key,val in DEFAULT.items():
     if key not in st.session_state: st.session_state[key]=val
@@ -29,54 +43,122 @@ def load_example():
         st.session_state.task=['Controlabilidade','Observabilidade','Estados estimados']
     else:
         st.session_state.task=tasks_for_module(mod)
+    for index,task in enumerate(TASKS):
+        st.session_state[f'task_option_{index}']=task in st.session_state.task
     st.session_state.discretizar='Discretização' in mod
     st.session_state.pop('saved',None)
 
 with st.sidebar:
-    st.markdown('## ⚙️ Dados da questão')
-    with st.expander('Carregar exemplo das listas'):
-        st.selectbox('Exemplo',list(EXEMPLOS),key='example')
-        st.button('Usar este exemplo',on_click=load_example,use_container_width=True)
-    st.radio('Domínio',['Contínuo','Discreto'],key='tipo',horizontal=True)
-    st.radio('Representação',['Matrizes','Função de transferência'],key='entrada')
-    if st.session_state.entrada=='Matrizes':
-        st.caption('Colunas: espaço · Linhas: Enter ou ; · Decimal: ponto ou vírgula. Vetores podem ficar em uma linha.')
-        a,b=('G','H') if st.session_state.tipo=='Discreto' else ('A','B')
-        st.text_area(a,key='A',height=110)
-        st.text_area(b,key='B',height=80)
-        st.text_input('C',key='C');st.text_input('D',key='D')
-    else:
-        st.caption('Coeficientes em ordem decrescente. Separe por espaço. Ex.: 1 3 7 5.')
-        st.text_input('Numerador',key='num');st.text_input('Denominador',key='den')
-        st.radio('Forma canônica',['controlável','observável'],key='canon',horizontal=True)
-    if st.session_state.tipo=='Contínuo':st.checkbox('Discretizar antes de projetar',key='discretizar')
-    if st.session_state.tipo=='Discreto' or st.session_state.discretizar:st.text_input('Período T (s)',key='T')
-    st.multiselect('O que resolver',TASKS,key='task')
-    if 'Realimentação K' in st.session_state.task or 'Estados estimados' in st.session_state.task:
-        st.text_input('Polos para K',key='pk',help='Ex.: -2±1j; -10. No discreto, informe polos no plano z.')
-    if 'Observador L' in st.session_state.task or 'Estados estimados' in st.session_state.task:st.text_input('Polos para L',key='pl')
-    if 'Seguidor de degrau' in st.session_state.task:st.text_input('Polos do seguidor (n + 1)',key='pf')
-    st.caption('Separe polos por ;. Aceita ±, i ou j. Ex.: -1±0,1j; -5; -12.')
-    calculate=st.button('▶ Resolver questão',type='primary',use_container_width=True)
-    st.divider()
-    style=st.radio('Apresentação',['Decimais','Frações exatas'],horizontal=True)
+    st.markdown('### Painel de exibição')
+    style=st.radio('Formato dos resultados',['Decimais','Frações exatas'],horizontal=True)
     decimals=st.slider('Casas decimais',2,10,5)
-    scale=st.slider('Tamanho das equações',75,140,105,5)
-    capture=st.checkbox('Modo de captura',key='capture',help='Esconde a lateral e simplifica a página. Use o controle da barra lateral para voltar.')
-    graphs=st.checkbox('Mostrar simulação e gráficos',value=False)
+    scale=st.slider('Escala das equações',75,140,105,5)
+    st.divider()
+    capture=st.checkbox('Modo de captura',key='capture',help='Esconde a lateral e simplifica a página. Use o botão de retorno para editar.')
+    graphs=st.checkbox('Simulação e gráficos',value=False)
     symbolic=st.checkbox('Exponencial simbólica quando viável',value=True,help='Até ordem 3 com autovalores simples de expressar. Desative para obter uma aproximação rápida por exponencial em blocos.')
 
-css='''<style>.block-container{max-width:1120px;padding-top:2rem;padding-bottom:3rem}h1{letter-spacing:-1px}h2{letter-spacing:-.4px}.badge{display:inline-block;padding:5px 12px;border-radius:30px;background:#eaf0ff;color:#2451a6;font-size:13px;font-weight:600}.stLatex{overflow-x:auto;overflow-y:hidden;padding:8px 0}.stLatex .katex-display{text-align:left!important}.stLatex .katex-display>.katex{text-align:left!important}div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:12px}h3{font-size:1.18rem!important}@media print{[data-testid="stSidebar"],header,footer,button,[data-testid="stToolbar"]{display:none!important}.block-container{padding:0;max-width:none}.stLatex{overflow:visible!important}}</style>'''
+css='''<style>
+.block-container{max-width:1180px;padding-top:1.6rem;padding-bottom:4rem}
+h1{letter-spacing:-1.9px;font-weight:780!important;color:#163936}
+h2{letter-spacing:-.7px;color:#163936}
+h3{font-size:1.12rem!important;color:#163936}
+.stLatex{overflow-x:auto;overflow-y:hidden;padding:8px 0}
+.stLatex .katex-display{text-align:left!important}
+.stLatex .katex-display>.katex{text-align:left!important}
+div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px;border-color:#d6e2dc;background:#fff;box-shadow:0 8px 24px rgba(22,57,54,.045)}
+[data-testid="stSidebar"]{border-right:1px solid #d6e2dc}
+[data-testid="stSidebar"] h3{margin-top:.25rem}
+[data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea{border-radius:10px}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button{border-radius:11px;font-weight:650;min-height:2.7rem}
+[data-testid="stCheckbox"] label{border-radius:10px}
+.eyebrow{font-size:.74rem;letter-spacing:.15em;text-transform:uppercase;color:#0b756c;font-weight:750;margin-bottom:.3rem}
+.hero-note{color:#667c76;letter-spacing:.12em;text-transform:uppercase;font-size:.78rem;font-weight:700;margin-top:-.7rem;margin-bottom:1.5rem}
+@media(max-width:700px){.block-container{padding-top:1rem;padding-left:1rem;padding-right:1rem}}
+@media print{[data-testid="stSidebar"],header,footer,button,[data-testid="stToolbar"]{display:none!important}.block-container{padding:0;max-width:none}.stLatex{overflow:visible!important}}
+</style>'''
 st.markdown(css,unsafe_allow_html=True)
 st.markdown('<style>.stLatex .katex{font-size:'+str(scale/100*1.1)+'em}</style>',unsafe_allow_html=True)
 if 'question_label' in st.session_state: st.session_state.question_label=st.session_state.question_label
 if capture:st.markdown('<style>[data-testid="stSidebar"]{display:none}header{background:transparent!important}.block-container{max-width:1040px}</style>',unsafe_allow_html=True)
+st.markdown('<div class="eyebrow">DCA 3701 &nbsp; / &nbsp; SISTEMAS DINÂMICOS</div>',unsafe_allow_html=True)
+st.title('Laboratório de Controle')
+st.markdown('<div class="hero-note">Análise de modelos · projeto de estados · simulação</div>',unsafe_allow_html=True)
+
+calculate=False
 if capture:
     st.button('← Voltar à edição',on_click=lambda: st.session_state.update(capture=False))
-st.title('🧮 Espaço de Estados')
-st.markdown('<span class="badge">DCA 3701 · Caderno de cálculos para a 3ª unidade</span>',unsafe_allow_html=True)
-st.caption('Daniel Medeiros Soares Carneiro · u = Kx · malha fechada A + BK / G + HK · observador A − LC / G − LC')
-if not capture:st.write('Informe os dados na lateral, escolha os itens da questão e clique em **Resolver questão**. A resolução fica aberta, pronta para conferir e capturar.')
+else:
+    st.markdown('Monte o modelo, escolha as etapas de análise e gere uma resolução pronta para revisar.')
+    with st.container(border=True):
+        st.markdown('<div class="eyebrow">01 &nbsp;·&nbsp; Biblioteca de casos</div>',unsafe_allow_html=True)
+        ex_col,button_col=st.columns([3,1],vertical_alignment='bottom')
+        with ex_col:
+            st.selectbox('Selecione um caso',list(EXEMPLOS),key='example',format_func=lambda key:EXAMPLE_LABELS.get(key,key))
+        with button_col:
+            st.button('Carregar dados',on_click=load_example,use_container_width=True)
+
+    with st.container(border=True):
+        st.markdown('<div class="eyebrow">02 &nbsp;·&nbsp; Modelo do sistema</div>',unsafe_allow_html=True)
+        domain_col,representation_col=st.columns(2)
+        with domain_col:
+            st.radio('Domínio do tempo',['Contínuo','Discreto'],key='tipo',horizontal=True)
+        with representation_col:
+            st.radio('Representação de entrada',['Matrizes','Função de transferência'],key='entrada',horizontal=True)
+        if st.session_state.entrada=='Matrizes':
+            st.caption('Colunas separadas por espaço · linhas por Enter ou ; · decimais com ponto ou vírgula.')
+            if st.session_state.tipo=='Discreto':
+                st.caption('No domínio discreto, as matrizes são identificadas como G e H.')
+            matrix_col,input_col=st.columns([1.25,1])
+            with matrix_col:
+                a,b=('G','H') if st.session_state.tipo=='Discreto' else ('A','B')
+                st.text_area(a,key='A',height=118)
+                st.text_area(b,key='B',height=88)
+            with input_col:
+                st.text_input('C',key='C')
+                st.text_input('D',key='D')
+        else:
+            st.caption('Informe os coeficientes em potências decrescentes, separados por espaço. Ex.: 1 3 7 5.')
+            numerator_col,denominator_col=st.columns(2)
+            with numerator_col:st.text_input('Numerador',key='num')
+            with denominator_col:st.text_input('Denominador',key='den')
+            st.radio('Forma canônica',['controlável','observável'],key='canon',horizontal=True)
+        option_col,period_col=st.columns([1.4,1])
+        with option_col:
+            if st.session_state.tipo=='Contínuo':
+                st.checkbox('Discretizar antes de projetar',key='discretizar')
+        with period_col:
+            if st.session_state.tipo=='Discreto' or st.session_state.discretizar:
+                st.text_input('Período de amostragem T (s)',key='T')
+
+    with st.container(border=True):
+        st.markdown('<div class="eyebrow">03 &nbsp;·&nbsp; Etapas de análise</div>',unsafe_allow_html=True)
+        st.caption('Marque uma ou mais operações para incluir na resolução.')
+        for row_start in range(0,len(TASKS),2):
+            task_columns=st.columns(2)
+            for column,index in zip(task_columns,range(row_start,min(row_start+2,len(TASKS)))):
+                task=TASKS[index]
+                task_key=f'task_option_{index}'
+                if task_key not in st.session_state:
+                    st.session_state[task_key]=task in st.session_state.task
+                with column:
+                    st.checkbox(task,key=task_key)
+        st.session_state.task=[task for index,task in enumerate(TASKS) if st.session_state[f'task_option_{index}']]
+        pole_fields=[]
+        if 'Realimentação K' in st.session_state.task or 'Estados estimados' in st.session_state.task:
+            pole_fields.append(('Polos para K','pk'))
+        if 'Observador L' in st.session_state.task or 'Estados estimados' in st.session_state.task:
+            pole_fields.append(('Polos para L','pl'))
+        if 'Seguidor de degrau' in st.session_state.task:
+            pole_fields.append(('Polos do seguidor (n + 1)','pf'))
+        if pole_fields:
+            pole_columns=st.columns(len(pole_fields))
+            for column,(label,key) in zip(pole_columns,pole_fields):
+                with column:
+                    help_text='Ex.: -2±1j; -10. No discreto, informe polos no plano z.' if key=='pk' else None
+                    st.text_input(label,key=key,help=help_text)
+            st.caption('Separe polos por ;. Aceita ±, i ou j. Ex.: -1±0,1j; -5; -12.')
+        calculate=st.button('Resolver questão  →',type='primary',use_container_width=True)
 
 params={key:st.session_state[key] for key in DEFAULT}
 fingerprint=hashlib.sha256(repr(params).encode()).hexdigest()

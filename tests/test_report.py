@@ -50,6 +50,14 @@ def test_export_is_escaped():
     html=rp.export_html([rp.Sheet('<script>').text('<img src=x>')],'<test>')
     assert '&lt;img src=x&gt;' in html and '&lt;script&gt;' in html
 
+def test_export_has_print_report_layout_and_preserves_equations():
+    html=rp.export_html([rp.Sheet('Sistema').tex(r'x_{k+1}=Ax_k')],'Contínuo · ordem 2')
+    assert '<header class="report-header">' in html
+    assert '<span class="sheet-index">01</span>' in html
+    assert r'\[x_{k+1}=Ax_k\]' in html
+    assert 'Contínuo · ordem 2' in html
+    assert 'Imprimir ou salvar como PDF' in html
+
 
 def test_list4_question1_canonical_discretization_and_tracker():
     ex=EXEMPLOS["A4 · Q1 — (3s−2)/(s²+s), canônica controlável, discretização e seguidor"]
